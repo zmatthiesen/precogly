@@ -6,6 +6,10 @@ from .base import *  # noqa: F403
 
 DEBUG = True
 
+ALLOW_DEMO_SEED = True
+DEMO_PASSWORD = env.str("DEMO_PASSWORD", default="") or None  # noqa: F405
+ALLOW_REGISTRATION = env.bool("ALLOW_REGISTRATION", default=True)  # noqa: F405
+
 # "0.0.0.0" is here so the container's runserver is reachable from the host;
 # this settings module is never loaded in production, which uses production.py.
 ALLOWED_HOSTS = ["localhost", "127.0.0.1", "0.0.0.0", "backend"]  # noqa: S104

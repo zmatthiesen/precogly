@@ -267,7 +267,9 @@ class ProviderConfigAPIPolicyTests(APITestCase):
         cls.member = User.objects.create_user(
             username="member", email="member@acme.test", password="pw"
         )
-        OrganizationMember.objects.create(organization=cls.org, user=cls.member)
+        OrganizationMember.objects.create(
+            organization=cls.org, user=cls.member, role="security_team"
+        )
 
     def setUp(self):
         self.client.force_authenticate(self.member)

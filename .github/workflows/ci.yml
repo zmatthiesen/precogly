@@ -74,6 +74,12 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
         with:
           node-version: '22'
+      - name: Generate an ephemeral demo password
+        run: |
+          password="$(openssl rand -hex 24)"
+          echo "::add-mask::$password"
+          echo "DEMO_PASSWORD=$password" >> "$GITHUB_ENV"
+          echo "E2E_PASSWORD=$password" >> "$GITHUB_ENV"
       - run: docker compose up -d --build db backend frontend
       - run: cd frontend && npm ci
       - run: cd frontend && npx playwright install --with-deps chromium
@@ -100,11 +106,13 @@ jobs:
       # SECRET_KEY and ALLOWED_HOSTS come from the environment in a deployment,
       # so with no values here the run fails on security.W009 and W020. A
       # throwaway key satisfies W009's length and entropy test without a real one
-      # living in CI. This buys a regression guard on the settings module
-      # but does not protect against a weak SECRET_KEY on a running deployment.
+      # living in CI. Production also validates the key, independent pepper,
+      # and non-default database password before startup.
       - run: |
           docker compose run --rm --no-deps \
             -e DJANGO_SETTINGS_MODULE=config.settings.production \
             -e SECRET_KEY="$(openssl rand -base64 48)" \
+            -e PASSWORD_PEPPER="$(openssl rand -base64 48)" \
+            -e DATABASE_URL="postgres://check:$(openssl rand -hex 24)@db/check" \
             -e ALLOWED_HOSTS=precogly.example.com \
             backend python manage.py check --deploy --tag security --fail-level WARNING

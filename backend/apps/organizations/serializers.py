@@ -5,14 +5,14 @@ Serializers for organizations app.
 from rest_framework import serializers
 
 from .models import (
+    BusinessUnit,
+    MagicLink,
     Organization,
     OrganizationMember,
-    BusinessUnit,
-    Team,
-    TeamMembership,
-    TeamInvitation,
-    MagicLink,
     SharedWithMe,
+    Team,
+    TeamInvitation,
+    TeamMembership,
 )
 
 
@@ -103,14 +103,22 @@ class OrganizationMemberSerializer(serializers.ModelSerializer):
         if not self.instance:
             return attrs
 
+        for field in ("organization", "user"):
+            if field in attrs and attrs[field] != getattr(self.instance, field):
+                raise serializers.ValidationError(
+                    {field: "Membership ownership cannot be changed."}
+                )
+
         new_role = attrs.get("role", self.instance.role)
         if (
             new_role != OrganizationMember.Role.SECURITY_TEAM
             and self.instance.is_last_security_team_member()
         ):
-            raise serializers.ValidationError({
-                "role": "At least one organization member must remain on the security team."
-            })
+            raise serializers.ValidationError(
+                {
+                    "role": "At least one organization member must remain on the security team."
+                }
+            )
 
         return attrs
 

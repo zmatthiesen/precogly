@@ -52,14 +52,20 @@ On first launch, the backend automatically:
 
 ### 3. Log in
 
-Open [http://localhost:5173](http://localhost:5173) and log in with the demo credentials:
+Set an operator-chosen password before signing in:
+
+```bash
+docker compose exec backend python manage.py changepassword admin@precogly.dev
+```
+
+Open [http://localhost:5173](http://localhost:5173) and log in:
 
 | Field        | Value                |
 | ------------ | -------------------- |
 | **Email**    | `admin@precogly.dev` |
-| **Password** | `admin123`           |
+| **Password** | The password you just set |
 
-Two further accounts are seeded alongside it, sharing the same password. Both exist so
+Two further accounts are seeded alongside it, with unusable passwords. Both exist so
 that role and multi-tenancy behaviour can be exercised locally, and neither is needed to
 work through the product:
 
@@ -68,8 +74,10 @@ work through the product:
 | `analyst@precogly.dev` | Demo Organization | Member        |
 | `contoso@precogly.dev` | Contoso Financial | Security Team |
 
-The seed prints all three as a table when it finishes, so the credentials are also in the
-`docker compose up` output.
+The seed prints account names and roles, never passwords. Use `changepassword` for
+each additional account you need. Existing accounts are not reset by seeding.
+For automated development tests only, `DEMO_PASSWORD` can supply a strong initial
+password before the first seed; it is never used in production.
 
 ## Environment Variables
 
@@ -87,13 +95,14 @@ cp .env.example .env
 | `POSTGRES_USER`          | `precogly`                     | Database user                        |
 | `POSTGRES_PASSWORD`      | `precogly_dev_password`        | Database password                    |
 | `SECRET_KEY`             | insecure dev key               | Django secret key                    |
+| `PASSWORD_PEPPER`        | unset in development           | Required independent production password pepper |
 | `DEBUG`                  | `True`                         | Django debug mode                    |
 | `ALLOWED_HOSTS`          | `localhost,127.0.0.1`          | Hosts the backend will accept        |
 | `CORS_ALLOWED_ORIGINS`   | `http://localhost:5173`        | Origins allowed for CORS requests    |
 | `FRONTEND_URL`           | `http://localhost:5173`        | Frontend URL used by the backend     |
 
 !!! warning "Production"
-    Never use the default `SECRET_KEY` or `POSTGRES_PASSWORD` in production. See [Configuration](configuration.md) for production setup.
+    Development ports bind to localhost only. Production refuses default secrets and demo seeding, and requires a separate password pepper. See [Configuration](configuration.md) for production setup.
 
 ## Stopping and Resetting
 

@@ -11214,8 +11214,8 @@ components:
         apiKey:
           type: string
           writeOnly: true
-          description: Leave blank to keep the existing key; send a value to replace
-            it.
+          description: Blank keeps the key only if the endpoint is unchanged; a value
+            replaces it.
         hasApiKey:
           type: boolean
           readOnly: true
@@ -14494,8 +14494,8 @@ components:
         apiKey:
           type: string
           writeOnly: true
-          description: Leave blank to keep the existing key; send a value to replace
-            it.
+          description: Blank keeps the key only if the endpoint is unchanged; a value
+            replaces it.
         hasApiKey:
           type: boolean
           readOnly: true

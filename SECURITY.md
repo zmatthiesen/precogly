@@ -1,5 +1,8 @@
 # Security Policy
 
+For deployment hardening, password/pepper lifecycle, session limitations, and
+existing-installation cleanup, see [Production Deployment](docs/getting-started/configuration.md#production-deployment).
+
 ## Supported Versions
 
 | Version | Supported          |

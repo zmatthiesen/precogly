@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
 import {
   login as apiLogin,
   logout as apiLogout,
@@ -80,7 +81,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     try {
       await apiLogout()
     } catch {
-      // Ignore logout API errors - we still want to clear local state
+      toast.error('Signed out locally, but server revocation failed. Your session may remain active.')
     }
     queryClient.clear()
     localStorage.removeItem('precogly_current_org')

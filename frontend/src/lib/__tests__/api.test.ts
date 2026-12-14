@@ -187,6 +187,50 @@ describe('apiFetch session handling', () => {
     expect(storage.has(ACCESS_KEY)).toBe(false)
   })
 
+  it('submits the refresh token for revocation without an access token', async () => {
+    const { logout } = await import('../api')
+    fetchMock.mockResolvedValueOnce(jsonResponse(200))
+
+    await logout()
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('/api/auth/logout/')
+    expect(JSON.parse(init.body)).toEqual({ refresh: 'old-refresh' })
+    expect(sentToken(fetchMock, 0)).toBeNull()
+    expect(storage.size).toBe(0)
+  })
+
+  it('reports revocation failure while still clearing browser credentials', async () => {
+    const { logout } = await import('../api')
+    fetchMock.mockResolvedValueOnce(jsonResponse(503))
+
+    await expect(logout()).rejects.toMatchObject({ status: 503 })
+
+    expect(storage.size).toBe(0)
+  })
+
+  it('revokes the rotated credential when logout overlaps an in-flight refresh', async () => {
+    const { apiFetch, logout } = await import('../api')
+    let finishRefresh!: (response: Response) => void
+    const refresh = new Promise<Response>((resolve) => { finishRefresh = resolve })
+    fetchMock.mockImplementation(async (url: string, init: RequestInit) => {
+      if (url.endsWith('/auth/token/refresh/')) return refresh
+      if (url.endsWith('/auth/logout/')) return jsonResponse(200)
+      return new Headers(init.headers).get('Authorization') === 'Bearer new-access'
+        ? jsonResponse(200) : jsonResponse(401)
+    })
+    const pending = apiFetch('/threat-models/')
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
+    const signingOut = logout()
+    finishRefresh(jsonResponse(200, { access: 'new-access', refresh: 'new-refresh' }))
+    await Promise.all([pending, signingOut])
+
+    const [, init] = fetchMock.mock.calls.find(([url]) => url.endsWith('/auth/logout/'))!
+    expect(JSON.parse(init.body)).toEqual({ refresh: 'new-refresh' })
+    expect(storage.size).toBe(0)
+  })
+
   it('does not announce expiry for other errors', async () => {
     const { apiFetch, onSessionExpired } = await import('../api')
     const listener = vi.fn()

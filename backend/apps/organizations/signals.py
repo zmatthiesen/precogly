@@ -9,7 +9,13 @@ from django.db.models.signals import post_save
 from django.dispatch import receiver
 from django.utils import timezone
 
-from .models import Organization, OrganizationMember, Team, TeamInvitation, TeamMembership
+from .models import (
+    Organization,
+    OrganizationMember,
+    Team,
+    TeamInvitation,
+    TeamMembership,
+)
 from .utils import check_and_accept_invitations_on_login
 
 User = get_user_model()
@@ -48,27 +54,7 @@ def create_personal_workspace(sender, instance, created, **kwargs):
     if pending_invitations.exists():
         return
 
-    # Try to add user to the primary organization
-    primary_org = Organization.objects.filter(is_primary=True).first()
-    if primary_org:
-        OrganizationMember.objects.get_or_create(
-            organization=primary_org,
-            user=instance,
-            defaults={"role": OrganizationMember.Role.MEMBER},
-        )
-        # Add to default team as member
-        default_team = Team.objects.filter(
-            organization=primary_org, is_default=True
-        ).first()
-        if default_team:
-            TeamMembership.objects.get_or_create(
-                team=default_team,
-                user=instance,
-                defaults={"role": TeamMembership.Role.MEMBER},
-            )
-        return
-
-    # Fallback: create personal workspace if no primary org exists
+    # Uninvited accounts must never inherit an existing tenant's access.
     org = Organization.objects.create(
         name=f"{instance.email}'s Workspace",
         plan=Organization.Plan.FREE,

@@ -84,9 +84,10 @@ cd precogly
 
 ## 6. Create the environment file
 
-Generate two secrets:
+Generate three independent secrets:
 
 ```bash
+python3 -c "import secrets; print(secrets.token_urlsafe(50))"
 python3 -c "import secrets; print(secrets.token_urlsafe(50))"
 python3 -c "import secrets; print(secrets.token_urlsafe(50))"
 ```
@@ -97,6 +98,7 @@ Create `.env` with those values (replace the placeholders):
 cat > .env << 'EOF'
 SECRET_KEY=<first-secret>
 POSTGRES_PASSWORD=<second-secret>
+PASSWORD_PEPPER=<third-secret>
 POSTGRES_USER=precogly
 POSTGRES_DB=precogly
 ALLOWED_HOSTS=precogly.example.com,<your-elastic-ip>
@@ -187,6 +189,7 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER:-precogly}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-precogly}
       DJANGO_SETTINGS_MODULE: config.settings.workshop
       SECRET_KEY: ${SECRET_KEY}
+      PASSWORD_PEPPER: ${PASSWORD_PEPPER}
       ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost}
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost}
@@ -243,23 +246,19 @@ EOF
 docker compose -f docker-compose.workshop.yml up --build -d
 ```
 
-Wait for all containers to start, then seed the database:
+Wait for all containers to start, then create your administrator interactively:
 
 ```bash
-docker compose -f docker-compose.workshop.yml exec backend python manage.py seed
+docker compose -f docker-compose.workshop.yml exec backend python manage.py createsuperuser
 ```
 
-Seed installs the demo accounts, the three demo packs (STRIDE, "Demo: OWASP ASVS subset" and "Demo: AWS") and two sample threat models. It does not install the full packs. The production image does not run seed on its own, so a fresh install has no packs until you run it or import packs on the Libraries page.
+Use your own email and a unique password of at least 12 characters. Production refuses demo seeding and public signup is closed by default. The account receives its own workspace. Import the desired packs on the **Libraries** page; do not install demo accounts on an internet-facing deployment. Keep the pepper outside the database and back it up securely: changing or losing it invalidates existing peppered passwords. See [credential lifecycle and upgrade guidance](../getting-started/configuration.md#credentials-and-account-bootstrap).
 
 The full packs come from the **Libraries** page. It reads the library-packs catalog, and each pack imports in one click together with its dependencies. See [Pack catalog](#pack-catalog) below.
 
 ## 11. Verify
 
-Open `https://precogly.example.com` in a browser and log in:
-
-| Email | Password |
-| --- | --- |
-| `admin@precogly.dev` | `admin123` |
+Open `https://precogly.example.com` in a browser and log in with the email and password you just created.
 
 ## Pack catalog
 
@@ -282,7 +281,7 @@ The workshop compose file above does not pass `PACK_CATALOG_URL` to the backend,
 1. Go to **Settings > Connectors > Add custom connector**.
 2. Name: `Precogly`, URL: `https://precogly.example.com/mcp`.
 3. Keep the detected defaults (Sign in now, Register automatically).
-4. Authorize with `admin@precogly.dev` / `admin123`.
+4. Authorize with your administrator's email and password.
 
 ### Claude Code
 

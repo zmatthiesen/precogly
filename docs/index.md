@@ -42,7 +42,7 @@ cd precogly
 docker compose up --build
 ```
 
-Open [http://localhost:5173](http://localhost:5173) and log in with `admin@precogly.dev` / `admin123`. Two further demo accounts are seeded so roles and multi-tenancy can be exercised locally; the seed prints all three when it finishes.
+Set your password with `docker compose exec backend python manage.py changepassword admin@precogly.dev`, then open [http://localhost:5173](http://localhost:5173) and log in with `admin@precogly.dev`. Demo accounts have no usable password until you set one.
 
 ## Tech Stack
 

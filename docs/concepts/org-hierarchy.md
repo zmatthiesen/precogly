@@ -8,7 +8,7 @@ Precogly organizes work in a three-level hierarchy: **organizations**, **busines
 
 An organization is the top-level tenant. All business units, teams, threat models, and library packs belong to an organization. Users can belong to multiple organizations.
 
-One organization can be marked as the **primary organization**. When new users sign up, they are automatically added to the primary organization and its default team — no invitation needed.
+One organization can be marked as the **primary organization**, but that flag grants no access. Production registration is closed by default. When enabled with `ALLOW_REGISTRATION=True`, uninvited accounts receive an isolated personal workspace, never membership in an existing organization. Pending invitations are automatically accepted on login only after the account's exact email address has been verified; explicit invitation-token redemption also requires the signed-in email to match.
 
 ## Business units
 
@@ -27,7 +27,7 @@ Business units are managed in **Settings > Business Units**. Security Team membe
 
 Teams are where work happens. Every threat model is owned by exactly one team, and team membership determines who can view and edit it. Teams can optionally belong to a business unit, but they don't have to — a team can sit directly under the organization.
 
-A team can be marked as the **default team**. New members added to the organization are automatically assigned to the default team, giving them immediate access to shared threat models.
+A team can be marked as the **default team** for workspace selection. Organization membership alone does not automatically add new signups to that team; access must be explicitly granted.
 
 Users can belong to multiple teams within an organization. A security analyst might be on both the Platform team and the Payments team, seeing threat models from both.
 

@@ -86,7 +86,7 @@ RUN uv sync --frozen --no-default-groups --group prod
 
 WORKDIR /app/backend
 
-RUN python manage.py collectstatic --noinput 2>/dev/null || true
+RUN DJANGO_SETTINGS_MODULE=config.settings.base python manage.py collectstatic --noinput
 
 EXPOSE 8000
 

@@ -25,7 +25,13 @@ Requires Docker with the Compose plugin. On macOS and Windows, install [Docker D
   docker compose up --build
 ```
 
-Open http://localhost:5173 and log in with admin@precogly.dev / admin123. Two further demo accounts are seeded so roles and multi-tenancy can be exercised locally; the seed prints all three when it finishes.
+In another terminal, set your own password:
+
+```bash
+docker compose exec backend python manage.py changepassword admin@precogly.dev
+```
+
+Open http://localhost:5173 and log in with `admin@precogly.dev` and your password. Demo accounts have no usable password until you set one. Development ports bind to localhost only; use the [production configuration](docs/getting-started/configuration.md#production-deployment) for exposed deployments.
 
 ### Documentation
 

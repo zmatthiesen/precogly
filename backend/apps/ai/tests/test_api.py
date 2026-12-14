@@ -37,14 +37,14 @@ class AIProviderConfigAPITests(APITestCase):
         cls.member = User.objects.create_user(
             username="member", email="member@acme.test", password="pw"
         )
-        OrganizationMember.objects.create(organization=cls.org, user=cls.member)
+        OrganizationMember.objects.create(
+            organization=cls.org, user=cls.member, role="security_team"
+        )
 
         cls.outsider = User.objects.create_user(
             username="outsider", email="out@globex.test", password="pw"
         )
-        OrganizationMember.objects.create(
-            organization=cls.other_org, user=cls.outsider
-        )
+        OrganizationMember.objects.create(organization=cls.other_org, user=cls.outsider)
 
     def setUp(self):
         self.client.force_authenticate(self.member)
@@ -76,7 +76,9 @@ class AIProviderConfigAPITests(APITestCase):
         self.assertEqual(config.api_key, "sk-secret")
 
     def test_create_without_key_reports_no_key(self):
-        response = self.client.post("/api/ai-providers/", self._payload(), format="json")
+        response = self.client.post(
+            "/api/ai-providers/", self._payload(), format="json"
+        )
         self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
         self.assertFalse(response.data["has_api_key"])
 
@@ -127,7 +129,9 @@ class AIProviderConfigAPITests(APITestCase):
             organization=self.org, name="incumbent", is_default=True
         )
         response = self.client.post(
-            "/api/ai-providers/", self._payload(name="challenger", isDefault=True), format="json"
+            "/api/ai-providers/",
+            self._payload(name="challenger", isDefault=True),
+            format="json",
         )
         self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
         self.assertEqual(
@@ -143,7 +147,7 @@ class AIProviderConfigAPITests(APITestCase):
 
         response = self.client.get("/api/ai-providers/")
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        results = response.data["results"] if "results" in response.data else response.data
+        results = response.data.get("results", response.data)
         names = {row["name"] for row in results}
         self.assertEqual(names, {"mine"})
 
@@ -166,7 +170,9 @@ class AIProviderConfigAPITests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("api_key", response.data)
         # Nothing is persisted when the key could not be stored.
-        self.assertFalse(AIProviderConfig.objects.filter(name="Local LM Studio").exists())
+        self.assertFalse(
+            AIProviderConfig.objects.filter(name="Local LM Studio").exists()
+        )
 
     @mock.patch("apps.ai.views.build_provider")
     def test_connection_action_reports_health(self, build_provider):
@@ -179,3 +185,55 @@ class AIProviderConfigAPITests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertTrue(response.data["ok"])
         self.assertEqual(response.data["detail"], "reachable, 3 models")
+
+    def test_ordinary_member_cannot_administer_or_probe_providers(self):
+        OrganizationMember.objects.filter(
+            organization=self.org, user=self.member
+        ).update(role="member")
+        config = AIProviderConfig.objects.create(organization=self.org, name="cfg")
+        with mock.patch("apps.ai.views.build_provider") as build_provider:
+            responses = [
+                self.client.post("/api/ai-providers/", self._payload(), format="json"),
+                self.client.patch(
+                    f"/api/ai-providers/{config.pk}/",
+                    {"name": "changed"},
+                    format="json",
+                ),
+                self.client.post(f"/api/ai-providers/{config.pk}/test-connection/"),
+                self.client.delete(f"/api/ai-providers/{config.pk}/"),
+            ]
+            self.assertEqual([r.status_code for r in responses], [403] * 4)
+            build_provider.assert_not_called()
+        self.assertTrue(AIProviderConfig.objects.filter(pk=config.pk).exists())
+
+    def test_changing_endpoint_does_not_forward_previous_api_key(self):
+        config = AIProviderConfig.objects.create(
+            organization=self.org, name="cfg", base_url="https://93.184.216.34/v1"
+        )
+        config.set_api_key("sk-original")
+        config.save()
+        for raw_key in (None, "", "sk-explicit-replacement"):
+            config.set_api_key("sk-original")
+            config.base_url = "https://93.184.216.34/v1"
+            config.save()
+            payload = {"baseUrl": "https://93.184.216.35/v1"}
+            if raw_key is not None:
+                payload["apiKey"] = raw_key
+            response = self.client.patch(
+                f"/api/ai-providers/{config.pk}/", payload, format="json"
+            )
+            self.assertEqual(response.status_code, 200, response.data)
+            config.refresh_from_db()
+            self.assertEqual(config.api_key, raw_key or "")
+
+    def test_moving_provider_requires_administration_in_both_organizations(self):
+        OrganizationMember.objects.create(
+            organization=self.other_org, user=self.member, role="member"
+        )
+        config = AIProviderConfig.objects.create(organization=self.org, name="cfg")
+        response = self.client.patch(
+            f"/api/ai-providers/{config.pk}/",
+            {"organization": self.other_org.pk},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 403)

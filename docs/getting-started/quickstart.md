@@ -10,16 +10,16 @@ Make sure Precogly is running locally. See [Installation](installation.md) if yo
 When the system first gets seeded with data, it creates a superuser with which you can access the Django admin panel. To login, go to [http://localhost:8000/admin](http://localhost:8000/admin):
 
 - **Username:** `admin@precogly.dev`
-- **Password:** `admin123`
+- **Password:** Set your own first with `docker compose exec backend python manage.py changepassword admin@precogly.dev`.
 
 ![Django Admin Panel](../assets/images/django-admin.png)
 
 !!! warning
-Make sure to change this username and password in a production environment.
+Demo seeding is development-only. In production, create your own account with `createsuperuser`; do not install demo accounts.
 
 ## 1. Log in
 
-Open [http://localhost:5173](http://localhost:5173) and log in with `admin@precogly.dev` / `admin123`.
+Open [http://localhost:5173](http://localhost:5173) and log in with `admin@precogly.dev` and the password you set.
 
 This walkthrough uses `admin@precogly.dev` throughout. The seed creates two further
 accounts for exercising roles and multi-tenancy — see

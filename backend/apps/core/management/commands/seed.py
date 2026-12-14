@@ -16,7 +16,10 @@ Usage:
     python manage.py seed --force  (re-import packs even if they exist)
 """
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
 from django.core.management.base import BaseCommand, CommandError
 
 from apps.diagrams.canvas import normalize_canvas
@@ -36,9 +39,6 @@ from apps.threats.services import create_risk, create_risk_response
 User = get_user_model()
 
 DEMO_EMAIL = "admin@precogly.dev"
-# Published in the setup docs on purpose, so a new contributor can sign in to a
-# freshly seeded database. It grants nothing beyond a local demo organization.
-DEMO_PASSWORD = "admin123"  # noqa: S105
 DEMO_ORG_NAME = "Demo Organization"
 DEMO_TEAM_NAME = "My Team"
 
@@ -154,6 +154,15 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
+        if not settings.ALLOW_DEMO_SEED:
+            raise CommandError(
+                "Demo seeding is disabled outside development. Use createsuperuser."
+            )
+        if settings.DEMO_PASSWORD:
+            try:
+                validate_password(settings.DEMO_PASSWORD)
+            except ValidationError as error:
+                raise CommandError("; ".join(error.messages)) from error
         force = options["force"]
 
         org = self._create_org()
@@ -200,7 +209,7 @@ class Command(BaseCommand):
         return Team.objects.create(organization=org, name=name, is_default=True)
 
     def _get_or_create_user(self, email, superuser=False):
-        """Create a demo account holding DEMO_PASSWORD, or return the existing one.
+        """Create a demo account with an operator-supplied or unusable password.
 
         Username is the lookup rather than email: it is the unique field on the default
         user model, and every seeded account uses the address for both.
@@ -214,7 +223,7 @@ class Command(BaseCommand):
         create = (
             User.objects.create_superuser if superuser else User.objects.create_user
         )
-        user = create(username=email, email=email, password=DEMO_PASSWORD)
+        user = create(username=email, email=email, password=settings.DEMO_PASSWORD)
         self.stdout.write(self.style.SUCCESS(f"Created {label.lower()}: {email}"))
         return user
 
@@ -298,11 +307,8 @@ class Command(BaseCommand):
         user = self._get_or_create_user(SECOND_ORG_EMAIL)
         self._setup_membership(org, user, team=team)
 
-        # Undo the auto-enrolment in the demo organization that create_personal_workspace
-        # performs for every new user. Left in place, this account is a genuine member of
-        # both organizations, so a listing returning both organizations' rows is correct
-        # behaviour rather than a leak, and the two stop being distinguishable, which is
-        # the whole thing this account exists to distinguish.
+        # Keep this fixture in exactly one organization, removing the personal
+        # workspace membership provisioned for every uninvited new account.
         OrganizationMember.objects.filter(user=user).exclude(organization=org).delete()
         TeamMembership.objects.filter(user=user).exclude(team=team).delete()
 
@@ -546,7 +552,10 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS("Seed complete!"))
         self.stdout.write("")
         self.stdout.write("  URL:      http://localhost:5173")
-        self.stdout.write(f"  Password: {DEMO_PASSWORD}   (every account below)")
+        self.stdout.write(
+            "  Set a password: python manage.py changepassword admin@precogly.dev"
+        )
+        self.stdout.write("  Existing accounts and passwords are never reset by seed.")
         self.stdout.write("")
         self.stdout.write(
             self.style.MIGRATE_HEADING(f"  {'EMAIL':<22} {'ORGANIZATION':<20} ROLE")

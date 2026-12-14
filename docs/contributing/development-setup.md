@@ -48,19 +48,26 @@ From the **repository root**:
 docker compose up --build
 ```
 
-The first run builds the images, creates the PostgreSQL volume, runs migrations, and seeds demo data. After the services start, open [http://localhost:5173](http://localhost:5173) and log in with:
+The first run builds the images, creates the PostgreSQL volume, runs migrations, and seeds demo data. Set your own password in another terminal:
+
+```bash
+docker compose exec backend python manage.py changepassword admin@precogly.dev
+```
+
+Open [http://localhost:5173](http://localhost:5173) and log in with:
 
 | Field | Value |
 | --- | --- |
 | Email | `admin@precogly.dev` |
-| Password | `admin123` |
+| Password | The password you just set |
 
 The backend API is available at [http://localhost:8000](http://localhost:8000), and the Django admin is available at [http://localhost:8000/admin](http://localhost:8000/admin) with the same demo credentials.
 
 ### The other two demo accounts
 
-The seed creates three accounts across two organizations, all sharing the password
-`admin123`. `docker compose up` prints them as a table when seeding finishes.
+The seed creates three accounts across two demo organizations, each with an unusable
+password until you set it with `changepassword`. `docker compose up` prints account
+names and roles, never passwords. Reseeding never resets an existing password.
 
 | Email | Organization | Role |
 | --- | --- | --- |
@@ -78,7 +85,7 @@ class of bug can be reproduced, or regression-tested, on a database shaped like 
 
 `analyst@precogly.dev` is a member of the demo organization and not on its security team,
 which is what makes read-versus-write permission differences observable.
-`contoso@precogly.dev` belongs to Contoso Financial and to no other organization, so a
+`contoso@precogly.dev` has access to Contoso Financial but not Demo Organization, so a
 listing that leaks across organizations shows up as extra rows rather than as nothing at
 all.
 
@@ -188,7 +195,7 @@ npm run build
 npm run lint
 ```
 
-Browser tests run with Playwright against the compose stack. The `chromium` project drives the guest editor and needs only the frontend; the `signed-in` project logs in with the seeded demo account (`frontend/e2e/global-setup.ts` fetches a token pair from the API and stores it as Playwright storage state), so the backend must be up and seeded. Specs live beside their feature under `__tests__/e2e/`; a signed-in spec is named `*.signed-in.spec.ts`.
+Browser tests run with Playwright against the compose stack. Set `E2E_PASSWORD` to your demo account's password. On a fresh automated test database, export the same generated value as `DEMO_PASSWORD` before starting Compose; existing accounts are never reset by seed. The `chromium` project drives the guest editor and needs only the frontend; the `signed-in` project logs in with the seeded demo account (`frontend/e2e/global-setup.ts` fetches a token pair from the API and stores it as Playwright storage state), so the backend must be up and seeded. Specs live beside their feature under `__tests__/e2e/`; a signed-in spec is named `*.signed-in.spec.ts`.
 
 ```bash
 docker compose up -d

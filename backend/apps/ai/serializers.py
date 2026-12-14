@@ -24,14 +24,15 @@ class AIProviderConfigSerializer(serializers.ModelSerializer):
     """Read/write a config without ever exposing the stored API key."""
 
     # Accepted on write, never rendered. Blank (or omitted) means "leave the
-    # stored key untouched"; a value replaces it. The actual encryption happens
+    # stored key untouched" only while the endpoint is unchanged; a value replaces it.
+    # The actual encryption happens
     # in the viewset via AIProviderConfig.set_api_key.
     api_key = serializers.CharField(
         write_only=True,
         required=False,
         allow_blank=True,
         style={"input_type": "password"},
-        help_text="Leave blank to keep the existing key; send a value to replace it.",
+        help_text="Blank keeps the key only if the endpoint is unchanged; a value replaces it.",
     )
     # Lets the UI distinguish "no key" from "key set" without leaking the secret.
     has_api_key = serializers.SerializerMethodField()

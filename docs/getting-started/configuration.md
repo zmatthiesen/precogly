@@ -49,10 +49,10 @@ requests can go.
 | `deny-private`   | Public addresses only                            | production    |
 
 You do not normally set this. A local install runs a model on the same host, so
-development settings permit loopback; production settings do not, because any
-member can save an endpoint and new signups join the primary organization
-automatically — a permissive policy there would let anyone who can register make
-the server issue requests from inside your network.
+development settings permit loopback; production settings do not. Only the
+organization's Security Team can save or probe endpoints, and production
+registration is closed by default. Keep the URL policy strict and enforce
+outbound network restrictions even for administrator-configured providers.
 
 Set it explicitly to override, most often `allow-loopback` in production when the
 model really does run beside Precogly.
@@ -103,6 +103,7 @@ These **must** be set in your `.env` for production:
 
 ```bash
 SECRET_KEY=your-random-secret-key-here
+PASSWORD_PEPPER=your-independently-generated-password-pepper
 POSTGRES_PASSWORD=a-strong-database-password
 ALLOWED_HOSTS=yourdomain.com
 CORS_ALLOWED_ORIGINS=https://yourdomain.com
@@ -123,7 +124,39 @@ Without the two `MCP_` variables, the [MCP endpoint](../guides/mcp.md) keeps its
 
 ### What Production Settings Enable
 
-The production settings module automatically configures HTTPS redirect, HSTS, secure cookies, `X-Frame-Options: DENY`, and content type sniffing protection. The frontend is served by nginx as a static bundle.
+The production settings module automatically configures HTTPS redirect, HSTS, secure cookies, `X-Frame-Options: DENY`, and content type sniffing protection. It refuses weak/default Django secrets, a default database password, and a missing/short pepper. The frontend is served by nginx as a static bundle. Compose 2.24.4+ is required for the production override's `!reset`/`!override` tags; they remove development bind mounts and database/backend port publishing rather than merging those settings.
+
+### Credentials and account bootstrap
+
+Generate **three independent** values for `SECRET_KEY`, `POSTGRES_PASSWORD`, and `PASSWORD_PEPPER`, for example by running `python -c "import secrets; print(secrets.token_urlsafe(48))"` three times. Store them in your deployment's secret manager, outside the database and source control. The pepper must be identical across all backend workers and survive restarts.
+
+Production never runs demo seeding; the `seed` command refuses production settings. Create an administrator interactively instead:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml exec backend python manage.py createsuperuser
+```
+
+Use your own email and a unique password of at least 12 characters. The account receives an isolated workspace; import the desired packs from **Libraries**. Public registration is disabled by default; administrators can provision accounts through Django admin and explicitly grant organization/team access. Set `ALLOW_REGISTRATION=True` only deliberately: uninvited accounts still get separate workspaces.
+
+Passwords use Django's salted PBKDF2-SHA256 with its maintained work factor, preceded by HMAC-SHA256 using `PASSWORD_PEPPER`. The database stores an algorithm-version marker, random per-password salt, work factor, and hash, not the password or pepper. Existing Django hashes remain readable and upgrade after a successful password check; require password resets to upgrade accounts that do not sign in.
+
+Do not simply replace the pepper: existing `peppered_pbkdf2_sha256_v1` hashes need the original value. Back it up separately and securely. Losing it requires password resets. Rotation requires a new versioned hasher retaining the old verifier during migration, or a coordinated forced-reset rollout; `SECRET_KEY` and `AI_SECRET_KEY` serve different purposes and must not be used as the pepper.
+
+### Sessions and deployment boundary
+
+The SPA keeps bearer tokens in localStorage (still accessible to JavaScript/XSS). Access tokens last 10 minutes; refresh tokens last one day and rotate with blacklisting. Logout submits the refresh token for revocation without needing a live access token. An already-issued access token remains usable until expiry; password changes invalidate existing access tokens. REST login no longer creates a parallel Django session. Admin/OAuth sessions use HttpOnly, SameSite=Lax cookies, a one-hour lifetime, and browser-close expiry; production also requires Secure cookies.
+
+HttpOnly refresh-cookie authentication would reduce token theft via JavaScript, but requires coordinated CSRF protection, refresh handling, and frontend changes. This branch deliberately preserves bearer authentication rather than enabling unsafe cookie defaults.
+
+Terminate TLS at a trusted reverse proxy and keep the database and backend private. Configure `SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")` only when that proxy overwrites the header and clients cannot reach Django directly; see the [AWS guide](../guides/self-hosting-aws.md). Production throttles dj-rest-auth endpoints to 20 requests/minute per authenticated user or anonymous client IP. The default cache is per process: enforce shared login/API limits at the proxy, configure a shared cache when scaling, and configure client IP handling for your proxy topology.
+
+Enforce outbound network restrictions for AI providers. URL validation rejects private destinations by default but DNS rebinding is not prevented by a resolve-then-connect check; egress policy is still required. Only organization Security Team members can change or probe providers; endpoint changes discard stored credentials unless explicitly replaced.
+
+### Upgrading an existing deployment
+
+Back up the database, provision the new secrets, and **remove or reset all three previously seeded accounts**, including the analyst and second-organization account. Reseeding does not change existing passwords. Audit organization/team memberships, outstanding invitations, share links, and provider endpoints for abuse; revoke untrusted links and rotate potentially exposed provider credentials. Existing unauthorized memberships are not automatically removed by a code update. If compromise is suspected, rotate Django's signing key without retaining the compromised key as a fallback to invalidate existing Django sessions/JWTs, and revoke outstanding OAuth grants separately.
+
+Changing `POSTGRES_PASSWORD` in `.env` does not change an existing PostgreSQL role's password. Rotate it interactively with psql's `\password` command, then update the deployment secret and recreate the backend containers. Do not delete the database volume to rotate credentials.
 
 The frontend also refuses to load in a frame on another site: `frontend/nginx.conf` and `frontend/vercel.json` send `Content-Security-Policy: frame-ancestors 'none'` and `X-Frame-Options: DENY`. To embed Precogly in another tool, change `frame-ancestors 'none'` to list the tool's address, for example `frame-ancestors https://risk-tool.example`, and remove the `X-Frame-Options` header, which has no supported way to allow one site.
 

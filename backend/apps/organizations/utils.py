@@ -3,12 +3,12 @@ Utility functions for organizations app.
 Includes invitation acceptance helpers.
 """
 
+from allauth.account.models import EmailAddress
 from django.utils import timezone
 
 from .models import (
     OrganizationMember,
     TeamInvitation,
-    TeamMembership,
 )
 
 
@@ -16,6 +16,11 @@ def check_and_accept_invitations_on_login(user):
     """
     Called after successful login/registration to auto-accept pending invitations.
     """
+    if not EmailAddress.objects.filter(
+        user=user, email__iexact=user.email, verified=True
+    ).exists():
+        return 0
+
     pending_invitations = TeamInvitation.objects.filter(
         email__iexact=user.email,
         status=TeamInvitation.Status.PENDING,

@@ -19,7 +19,7 @@ export const SIGNED_IN_STORAGE_STATE = path.join(process.cwd(), 'e2e', '.auth', 
 
 const API_URL = process.env.E2E_API_URL ?? 'http://localhost:8000'
 const EMAIL = process.env.E2E_EMAIL ?? 'admin@precogly.dev'
-const PASSWORD = process.env.E2E_PASSWORD ?? 'admin123'
+const PASSWORD = process.env.E2E_PASSWORD
 const READY_TIMEOUT_MS = 180_000
 
 const ACCESS_TOKEN_KEY = 'precogly_access_token'
@@ -42,6 +42,7 @@ async function waitUntilReady(url: string, label: string): Promise<void> {
 }
 
 export default async function globalSetup(config: FullConfig): Promise<void> {
+  if (!PASSWORD) throw new Error('Set E2E_PASSWORD to the password of the test account.')
   const baseURL = config.projects[0]?.use?.baseURL ?? 'http://localhost:5173'
 
   await waitUntilReady(`${API_URL}/api/health/`, 'backend')

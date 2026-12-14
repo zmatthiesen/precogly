@@ -13,11 +13,12 @@ from django.utils import timezone
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import filters, permissions, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.core.permissions import IsSecurityTeam
+from apps.core.permissions import CanWrite, IsSecurityTeam, check_write_access
 from apps.threat_models.analysis_service import (
     SHARED,
     SHARED_THREAT_MODEL_KEYS,
@@ -162,6 +163,16 @@ class OrganizationMemberViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated, IsSecurityTeam]
     filter_backends = [DjangoFilterBackend]
     filterset_fields = ["organization", "user", "role"]
+
+    def perform_create(self, serializer):
+        organization = serializer.validated_data["organization"]
+        if not self.request.user.organization_memberships.filter(
+            organization=organization, role=OrganizationMember.Role.SECURITY_TEAM
+        ).exists():
+            raise PermissionDenied(
+                "Only the organization's security team can add members."
+            )
+        serializer.save()
 
     def get_queryset(self):
         """Return memberships for organizations the user belongs to."""
@@ -571,7 +582,7 @@ class MagicLinkViewSet(viewsets.ModelViewSet):
     # drf-spectacular reads the model from here; requests go through get_queryset().
     queryset = MagicLink.objects.none()
     serializer_class = MagicLinkSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, CanWrite]
     filter_backends = [DjangoFilterBackend]
     filterset_fields = ["threat_model", "is_revoked"]
 
@@ -584,11 +595,18 @@ class MagicLinkViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         """Create magic link with token and expiration."""
+        check_write_access(self, serializer.validated_data["threat_model"])
         serializer.save(
             token=secrets.token_urlsafe(32),
             created_by=self.request.user,
             expires_at=timezone.now() + timedelta(days=30),
         )
+
+    def perform_update(self, serializer):
+        target = serializer.validated_data.get("threat_model")
+        if target is not None:
+            check_write_access(self, target)
+        serializer.save()
 
     @action(detail=True, methods=["post"])
     def revoke(self, request, pk=None):
@@ -872,7 +890,7 @@ class TeamInvitationAcceptView(APIView):
                 status=status.HTTP_410_GONE,
             )
 
-        # Verify email matches (optional security check)
+        # Possession of the invitation token must match the signed-in email.
         if invitation.email.lower() != request.user.email.lower():
             return Response(
                 {"error": "Invitation was sent to a different email address"},

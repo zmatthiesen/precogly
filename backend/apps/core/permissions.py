@@ -10,9 +10,20 @@ is None, so allow" branch: an object with no organization is a shared library
 row, and writing those is the Security Team's.
 """
 
+from django.conf import settings
 from rest_framework import permissions
+from rest_framework.exceptions import PermissionDenied
 
 from apps.core.scope import threat_model_id_of
+
+
+class RegistrationAllowed(permissions.BasePermission):
+    message = "Self-service registration is disabled. Contact your administrator."
+
+    def has_permission(self, request, view):
+        if not settings.ALLOW_REGISTRATION:
+            raise PermissionDenied(self.message)
+        return True
 
 
 def _threat_model_of(obj):

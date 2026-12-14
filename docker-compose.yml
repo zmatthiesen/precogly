@@ -7,7 +7,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-precogly}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-precogly_dev_password}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -44,13 +44,14 @@ services:
       # edit under mcp/ take effect without a rebuild.
       - ./mcp:/app/mcp
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     env_file:
       - path: .env
         required: false
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-precogly}:${POSTGRES_PASSWORD:-precogly_dev_password}@db:5432/${POSTGRES_DB:-precogly}
       DJANGO_SETTINGS_MODULE: config.settings.development
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-}
       ALLOWED_HOSTS: localhost,127.0.0.1,0.0.0.0,backend
       # cryptography 50 bundles an OpenSSL that probes ARM CPU features at import.
       # On recent Apple Silicon the Docker VM advertises SME/SVE but faults on
@@ -83,7 +84,7 @@ services:
     volumes:
       - ./frontend/src:/app/src
     ports:
-      - "5173:5173"
+      - "127.0.0.1:5173:5173"
     environment:
       API_URL: http://backend:8000
     depends_on:

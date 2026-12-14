@@ -358,10 +358,17 @@ export async function register(input: RegisterInput): Promise<LoginResponse> {
 
 export async function logout(): Promise<void> {
   try {
-    // A 401 here is not news: the user is signing out anyway, and announcing expiry
-    // would send them to /login?redirect=<this page>, which the next person to sign
-    // in on this browser would then land on.
-    await fetchWithAuth(apiUrl('/auth/logout/'), { method: 'POST' }, { announceExpiry: false })
+    // Finish any rotation first so logout revokes the newest refresh token.
+    if (refreshInFlight) await refreshInFlight
+    const refresh = getRefreshToken()
+    if (!refresh) return
+    // Logout accepts the refresh credential even when the access token expired.
+    const response = await fetch(apiUrl('/auth/logout/'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh }),
+    })
+    if (response.status !== 401) await readJsonResponse(response)
   } finally {
     clearTokens()
   }

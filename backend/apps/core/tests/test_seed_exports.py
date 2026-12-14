@@ -11,8 +11,10 @@ which carry no OT content.
 
 from io import StringIO
 
+from django.contrib.auth import get_user_model
 from django.core.management import call_command
-from django.test import TestCase
+from django.core.management.base import CommandError
+from django.test import TestCase, override_settings
 
 from apps.core.management.commands.seed import (
     SAMPLE_THREAT_MODELS,
@@ -29,6 +31,7 @@ def run_seed() -> None:
     call_command("seed", stdout=StringIO(), stderr=StringIO())
 
 
+@override_settings(DEMO_PASSWORD=None)
 class SeededModelsExportTests(TestCase):
     @classmethod
     def setUpTestData(cls):
@@ -64,3 +67,13 @@ class SeededModelsExportTests(TestCase):
             Boundary.objects.count(),
         )
         self.assertEqual(after, before)
+
+    def test_seeded_accounts_have_no_default_password(self):
+        self.assertTrue(get_user_model().objects.exists())
+        for user in get_user_model().objects.all():
+            self.assertFalse(user.has_usable_password())
+
+    @override_settings(ALLOW_DEMO_SEED=False)
+    def test_production_cannot_seed_demo_accounts(self):
+        with self.assertRaisesMessage(CommandError, "disabled outside development"):
+            run_seed()

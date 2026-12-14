@@ -47,7 +47,7 @@ import { Switch } from '@/components/ui/switch'
 import { Plus, Pencil, Trash2, Loader2, Plug, Star } from 'lucide-react'
 
 // Shape of the create/edit form. `apiKey` is always blank on open: for an edit we
-// never load the stored key, and leaving it blank means "keep it".
+// never load the stored key. Blank keeps it only if the endpoint is unchanged.
 interface ProviderForm {
   name: string
   baseUrl: string
@@ -69,7 +69,7 @@ const EMPTY_FORM: ProviderForm = {
 }
 
 export function AIProviderSettings() {
-  const { currentOrganization, isLoading: workspaceLoading } = useWorkspace()
+  const { currentOrganization, isSecurityTeam, isLoading: workspaceLoading } = useWorkspace()
   const { data: providers = [], isLoading: providersLoading } = useAIProviders(
     currentOrganization?.id
   )
@@ -131,7 +131,7 @@ export function AIProviderSettings() {
             baseUrl: form.baseUrl,
             model: form.model,
             requestTimeout: Number.isFinite(timeout) ? timeout : undefined,
-            // Empty string is dropped server-side as "keep existing key".
+            // An endpoint change clears the old key unless a replacement is supplied.
             apiKey: form.apiKey,
             isDefault: form.isDefault,
             enabled: form.enabled,
@@ -210,7 +210,7 @@ export function AIProviderSettings() {
                 AI features; if none is set, the deployment-wide default applies.
               </CardDescription>
             </div>
-            <Button onClick={openCreate}>
+            <Button onClick={openCreate} disabled={!isSecurityTeam}>
               <Plus className="mr-2 h-4 w-4" />
               Add Provider
             </Button>
@@ -274,7 +274,7 @@ export function AIProviderSettings() {
                           className="h-8 w-8"
                           title="Test connection"
                           onClick={() => handleTest(provider)}
-                          disabled={testingId === provider.id}
+                          disabled={!isSecurityTeam || testingId === provider.id}
                         >
                           {testingId === provider.id ? (
                             <Loader2 className="h-4 w-4 animate-spin" />
@@ -288,6 +288,7 @@ export function AIProviderSettings() {
                           className="h-8 w-8"
                           title="Edit"
                           onClick={() => openEdit(provider)}
+                          disabled={!isSecurityTeam}
                         >
                           <Pencil className="h-4 w-4" />
                         </Button>
@@ -297,7 +298,7 @@ export function AIProviderSettings() {
                           className="h-8 w-8 text-destructive hover:text-destructive"
                           title="Delete"
                           onClick={() => handleDelete(provider)}
-                          disabled={deleteMutation.isPending}
+                          disabled={!isSecurityTeam || deleteMutation.isPending}
                         >
                           <Trash2 className="h-4 w-4" />
                         </Button>
@@ -357,11 +358,15 @@ export function AIProviderSettings() {
                   value={form.apiKey}
                   onChange={(e) => setForm({ ...form, apiKey: e.target.value })}
                   placeholder={
-                    editing?.hasApiKey
+                    editing?.hasApiKey && editing.baseUrl === form.baseUrl
                       ? 'Leave blank to keep the existing key'
                       : 'Optional — local servers usually need none'
                   }
                 />
+                <p className="text-sm text-muted-foreground">
+                  Changing the endpoint clears its stored key. Enter a replacement only
+                  if you trust the new endpoint.
+                </p>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="provider-timeout">Request timeout (seconds)</Label>

@@ -37,7 +37,7 @@ Only one provider can be the organization's default. Other saved providers can r
 | Name | A label to identify the provider in organization settings. |
 | Base URL | The OpenAI-compatible API root that exposes `/chat/completions`, such as `https://api.openai.com/v1`. |
 | Model | The model name expected by that endpoint. |
-| API key | An optional credential for the endpoint. When editing a provider, leave this blank to keep the existing key. |
+| API key | Optional endpoint credential. Blank keeps the existing key only if the endpoint is unchanged; changing the endpoint clears it. |
 | Request timeout | The maximum time, in seconds, to wait for a model response. |
 | Default | Selects this provider for the organization. |
 | Enabled | Allows or prevents the provider from being used. |
@@ -112,7 +112,8 @@ Self-hosted endpoints can report token counts without a dollar cost. A missing c
 
 - Operator fallback keys are supplied through server environment variables; do not commit them to the repository or expose them in frontend configuration.
 - Organization keys are encrypted before being stored in the `AIProviderConfig` database record. The API exposes only whether a key is set, never the key itself.
-- When editing a provider, leaving the API key blank preserves the existing key. Entering a new value replaces it.
+- Only the organization's Security Team can create, edit, delete, or test providers.
+- Leaving the API key blank preserves it only when the endpoint, provider type, and organization are unchanged. Changing any of those clears the old key; explicitly enter a replacement for the new destination.
 - `AI_SECRET_KEY` is separate from Django's `SECRET_KEY`. Rotating it makes existing organization keys unreadable, so those keys must be entered again.
 - AI requests are sent to the configured endpoint. Threat ranking includes the selected component and candidate library context; DFD generation includes the uploaded image and the application details and answers you provide. Choose a provider whose data-handling terms meet your organization's requirements.
 - AI output is advisory. Review suggestions and generated diagrams before using them as threat-modeling or audit evidence.
